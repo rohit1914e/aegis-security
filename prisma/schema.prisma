@@ -263,6 +263,8 @@ model DependencyFinding {
   severity         Severity
   cvssScore        Float?
   cvssVector       String?
+  /// Where the severity came from: "CVSS 3.1", an advisory database label, or unrated.
+  severitySource   String
   fixedVersions    String[]
 
   dependencyScan DependencyScan @relation(fields: [dependencyScanId], references: [id], onDelete: Cascade)
