@@ -1,0 +1,321 @@
+// Aegis data model.
+// Every tenant-owned row carries workspaceId, and every query filters on it.
+// A Scan is immutable once finished; Findings belong to exactly one scan, and
+// their `key` is a stable fingerprint so consecutive scans can be diffed.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
+enum VerificationMethod {
+  DNS_TXT
+  HTTP_FILE
+}
+
+enum DomainStatus {
+  PENDING
+  VERIFIED
+  LAPSED
+}
+
+enum ScanStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum ScanTrigger {
+  MANUAL
+  SCHEDULED
+}
+
+enum Severity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFO
+}
+
+enum FindingCategory {
+  HEADERS
+  COOKIES
+  TLS
+  DNS
+  TRANSPORT
+}
+
+enum AlertKind {
+  CERT_EXPIRING
+  NEW_ISSUE
+  HEADER_REMOVED
+  SCORE_DROP
+  NEW_VULNERABILITY
+  VERIFICATION_LAPSED
+  SCAN_FAILED
+}
+
+enum EmailStatus {
+  SENT
+  LOGGED
+  FAILED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  sessions    Session[]
+  memberships Membership[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Workspace {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  memberships     Membership[]
+  invitations     Invitation[]
+  domains         Domain[]
+  scans           Scan[]
+  findings        Finding[]
+  dependencyScans DependencyScan[]
+  alerts          Alert[]
+  emails          EmailMessage[]
+}
+
+model Membership {
+  id          String   @id @default(cuid())
+  userId      String
+  workspaceId String
+  role        Role
+  /// Whether alert emails go to this member.
+  emailAlerts Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+  @@index([workspaceId])
+}
+
+model Invitation {
+  id          String    @id @default(cuid())
+  workspaceId String
+  email       String
+  role        Role
+  tokenHash   String    @unique
+  invitedBy   String
+  expiresAt   DateTime  @db.Timestamptz(3)
+  acceptedAt  DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+}
+
+model Domain {
+  id          String @id @default(cuid())
+  workspaceId String
+  /// Lowercase ASCII (punycode) hostname, no port, no trailing dot.
+  hostname    String
+
+  verificationMethod VerificationMethod @default(DNS_TXT)
+  /// Random token the owner publishes; shown to members, never guessable.
+  verificationToken  String
+  status             DomainStatus       @default(PENDING)
+  verifiedAt         DateTime?          @db.Timestamptz(3)
+  /// When ownership was last re-checked (successfully or not).
+  lastCheckedAt      DateTime?          @db.Timestamptz(3)
+  /// Consecutive failed re-checks; ownership lapses at 3.
+  verifyFailures     Int                @default(0)
+  lastVerifyError    String?
+
+  /// Hours between scheduled scans; null means manual scans only.
+  scanIntervalHours Int?
+  nextScanAt        DateTime? @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  scans     Scan[]
+  findings  Finding[]
+  alerts    Alert[]
+
+  @@unique([workspaceId, hostname])
+  @@index([status, nextScanAt])
+}
+
+model Scan {
+  id             String      @id @default(cuid())
+  workspaceId    String
+  domainId       String
+  status         ScanStatus  @default(RUNNING)
+  trigger        ScanTrigger
+  startedAt      DateTime    @default(now()) @db.Timestamptz(3)
+  finishedAt     DateTime?   @db.Timestamptz(3)
+  score          Int?
+  grade          String?
+  error          String?
+  /// The completed scan this one was diffed against.
+  previousScanId String?
+  newCount       Int         @default(0)
+  fixedCount     Int         @default(0)
+  /// What was observed on the wire: addresses, headers, certificate, DNS records.
+  observations   Json?
+  /// Days until the leaf certificate expires, copied out for analytics.
+  certDaysLeft   Int?
+  requestedBy    String?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  domain    Domain    @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  findings  Finding[]
+
+  @@index([workspaceId, startedAt])
+  @@index([domainId, startedAt])
+}
+
+model Finding {
+  id             String          @id @default(cuid())
+  scanId         String
+  workspaceId    String
+  domainId       String
+  /// Stable fingerprint, e.g. "headers.csp.missing". Same problem, same key, across scans.
+  key            String
+  category       FindingCategory
+  severity       Severity
+  title          String
+  detail         String
+  evidence       String?
+  recommendation String
+  /// Points this finding took off the score.
+  deduction      Int
+  /// When this key first appeared in an unbroken run of scans (for time-to-fix).
+  firstSeenAt    DateTime        @db.Timestamptz(3)
+
+  scan      Scan      @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  domain    Domain    @relation(fields: [domainId], references: [id], onDelete: Cascade)
+
+  @@unique([scanId, key])
+  @@index([workspaceId, severity])
+}
+
+model DependencyScan {
+  id           String   @id @default(cuid())
+  workspaceId  String
+  /// Groups uploads of the same project so they can be diffed.
+  project      String
+  filename     String
+  ecosystem    String
+  packageCount Int
+  /// Packages that couldn't be checked (unpinned requirements, local paths).
+  skipped      Int      @default(0)
+  vulnCount    Int
+  newCount     Int      @default(0)
+  fixedCount   Int      @default(0)
+  uploadedBy   String?
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  workspace Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  findings  DependencyFinding[]
+
+  @@index([workspaceId, project, createdAt])
+}
+
+model DependencyFinding {
+  id               String   @id @default(cuid())
+  dependencyScanId String
+  packageName      String
+  version          String
+  ecosystem        String
+  vulnId           String
+  aliases          String[]
+  summary          String
+  severity         Severity
+  cvssScore        Float?
+  cvssVector       String?
+  fixedVersions    String[]
+
+  dependencyScan DependencyScan @relation(fields: [dependencyScanId], references: [id], onDelete: Cascade)
+
+  @@unique([dependencyScanId, packageName, version, vulnId])
+}
+
+/// Cache of OSV.dev vulnerability records (public data, not tenant-owned).
+model OsvVulnerability {
+  id        String   @id
+  data      Json
+  fetchedAt DateTime @db.Timestamptz(3)
+}
+
+model Alert {
+  id          String    @id @default(cuid())
+  workspaceId String
+  domainId    String?
+  kind        AlertKind
+  severity    Severity
+  title       String
+  body        String
+  /// Where to look: a scan or dependency scan path inside the workspace.
+  link        String?
+  /// Stops the same condition alerting twice (e.g. one alert per certificate per threshold).
+  dedupKey    String
+  readAt      DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  domain    Domain?   @relation(fields: [domainId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, dedupKey])
+  @@index([workspaceId, createdAt])
+}
+
+model EmailMessage {
+  id          String      @id @default(cuid())
+  workspaceId String?
+  to          String
+  subject     String
+  body        String
+  status      EmailStatus
+  error       String?
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+}
+
+model RateLimit {
+  key         String   @id
+  windowStart DateTime @db.Timestamptz(3)
+  count       Int
+}
