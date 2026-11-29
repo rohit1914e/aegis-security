@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { newVerificationToken } from "@/lib/verify";
 
@@ -17,7 +18,7 @@ export async function makeWorkspace(name = "Test Co") {
   return { ws, user };
 }
 
-export async function makeDomain(workspaceId: string, hostname: string, extra: Partial<Parameters<typeof db.domain.create>[0]["data"]> = {}) {
+export async function makeDomain(workspaceId: string, hostname: string, extra: Partial<Omit<Prisma.DomainUncheckedCreateInput, "workspaceId" | "hostname">> = {}) {
   return db.domain.create({
     data: { workspaceId, hostname, verificationToken: newVerificationToken(), status: "VERIFIED", verifiedAt: new Date(), lastCheckedAt: new Date(), ...extra },
   });
