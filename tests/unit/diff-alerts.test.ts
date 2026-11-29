@@ -62,6 +62,13 @@ describe("alertsForScan", () => {
     expect(a[0]).toMatchObject({ kind: "NEW_ISSUE", title: "First scan of shop.example.com found 1 serious issue" });
   });
 
+  it("doesn't repeat an expiring certificate as a separate issue", () => {
+    const first = run(null, null, [f("tls.cert.expires-7d", "HIGH")], leafDays(6));
+    expect(first.map((x) => x.kind)).toEqual(["CERT_EXPIRING"]);
+    const later = run({ score: 100, grade: "A" }, [], [f("tls.cert.expires-7d", "HIGH")], leafDays(6), 85, "B");
+    expect(later.map((x) => x.kind)).toEqual(["CERT_EXPIRING", "SCORE_DROP"]);
+  });
+
   it("reports a grade drop even when the score fell by less than 10", () => {
     const a = run({ score: 91, grade: "A" }, [], [], observations(), 85, "B");
     expect(a.map((x) => x.kind)).toEqual(["SCORE_DROP"]);

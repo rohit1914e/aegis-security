@@ -22,6 +22,9 @@ export function diffFindings<T extends Keyed>(previous: Keyed[] | null, current:
 /** Findings that mean a protective header went away (or was disabled) since the last scan. */
 const HEADER_REMOVAL = /^headers\.(hsts\.(missing|disabled)|csp\.(missing|report-only)|framing\.missing|nosniff\.missing|referrer\.missing|permissions\.missing)$/;
 
+/** Certificate expiry has its own alert (CERT_EXPIRING), deduplicated per certificate. */
+const isExpiry = (f: Keyed) => f.key.startsWith("tls.cert.expires-") || f.key === "tls.cert.expired";
+
 const worst = (list: Keyed[]): Severity => list.reduce<Severity>((w, f) => (severityRank(f.severity) < severityRank(w) ? f.severity : w), "INFO");
 const atLeastMedium = (f: Keyed) => severityRank(f.severity) <= severityRank("MEDIUM");
 const bullet = (list: Keyed[]) => list.map((f) => `- ${f.title}`).join("\n");
@@ -58,7 +61,7 @@ export function alertsForScan(input: {
   }
 
   if (!previous) {
-    const serious = diff.kept.filter((f) => severityRank(f.severity) <= severityRank("HIGH"));
+    const serious = diff.kept.filter((f) => !isExpiry(f) && severityRank(f.severity) <= severityRank("HIGH"));
     if (serious.length) {
       out.push({
         ...base,
@@ -84,7 +87,7 @@ export function alertsForScan(input: {
     });
   }
 
-  const others = diff.added.filter((f) => !HEADER_REMOVAL.test(f.key) && !f.key.startsWith("tls.cert.expires-") && f.key !== "tls.cert.expired" && atLeastMedium(f));
+  const others = diff.added.filter((f) => !HEADER_REMOVAL.test(f.key) && !isExpiry(f) && atLeastMedium(f));
   if (others.length) {
     out.push({
       ...base,
