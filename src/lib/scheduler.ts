@@ -4,7 +4,7 @@ import { recheckOwnership, RECHECK_HOURS, type VerifyDeps } from "@/lib/verify";
 
 /** Scans still RUNNING after this long were interrupted (process restart, crash) and are failed. */
 export const STALE_MINUTES = 15;
-export const SCAN_INTERVALS = [6, 12, 24, 72, 168] as const;
+export { SCAN_INTERVALS } from "@/lib/scheduler-config";
 
 /**
  * Claims domains whose scheduled scan is due and opens a RUNNING scan for each,

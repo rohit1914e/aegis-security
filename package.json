@@ -15,7 +15,8 @@
     "worker": "tsx --conditions=react-server scripts/worker.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "screenshots": "node scripts/capture-screenshots.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

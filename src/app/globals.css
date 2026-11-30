@@ -1,26 +1,166 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "./shadcn-base.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, Consolas, monospace;
+
+  --color-bronze: var(--bronze);
+  --color-lapis: var(--lapis);
+  --color-ok: var(--ok);
+  --color-danger: var(--danger);
+  --color-sev-critical: var(--sev-critical);
+  --color-sev-high: var(--sev-high);
+  --color-sev-medium: var(--sev-medium);
+  --color-sev-low: var(--sev-low);
+  --color-sev-info: var(--sev-info);
+  --color-grade-a: var(--grade-a);
+  --color-grade-b: var(--grade-b);
+  --color-grade-c: var(--grade-c);
+  --color-grade-d: var(--grade-d);
+  --color-grade-f: var(--grade-f);
+
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/*
+ * Aegis "Lapis and bronze": a deep lapis-blue night with a burnished bronze
+ * for the shield and primary actions. Severity and grade colours are a
+ * separate, fixed scale and always appear next to their text label.
+ */
+:root,
+.dark {
+  --lapis: #8fa6e8;
+  --bronze: #d4a86a;
+  --ok: #4fd69c;
+  --danger: #ff6b78;
+
+  --sev-critical: #ff5c6c;
+  --sev-high: #ff9152;
+  --sev-medium: #f2d06b;
+  --sev-low: #74a9ff;
+  --sev-info: #95a0ba;
+
+  --grade-a: #4fd69c;
+  --grade-b: #a8d76a;
+  --grade-c: #f2d06b;
+  --grade-d: #ff9152;
+  --grade-f: #ff5c6c;
+
+  --background: #0d1424;
+  --foreground: #e6e9f2;
+  --card: #131c30;
+  --card-foreground: #e6e9f2;
+  --popover: #18223a;
+  --popover-foreground: #e6e9f2;
+  --primary: #d4a86a;
+  --primary-foreground: #20170a;
+  --secondary: #1a2440;
+  --secondary-foreground: #e6e9f2;
+  --muted: #1a2440;
+  --muted-foreground: #9aa5c2;
+  --accent: #1f2a48;
+  --accent-foreground: #e6e9f2;
+  --destructive: #ff6b78;
+  --border: rgb(170 185 230 / 12%);
+  --input: rgb(170 185 230 / 18%);
+  --ring: #d4a86a;
+  --radius: 0.5rem;
+  --sidebar: #0b1120;
+  --sidebar-foreground: #e6e9f2;
+  --sidebar-primary: #d4a86a;
+  --sidebar-primary-foreground: #20170a;
+  --sidebar-accent: #1a2440;
+  --sidebar-accent-foreground: #e6e9f2;
+  --sidebar-border: rgb(170 185 230 / 10%);
+  --sidebar-ring: #d4a86a;
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* The engraved guilloche behind marketing and auth pages: concentric rings like the face of a shield. */
+.guilloche {
+  background-image: repeating-radial-gradient(circle at 78% 30%, rgb(212 168 106 / 0.045) 0 1px, transparent 1px 22px);
+}
+
+/* The shield's fill rises with the score once, when it first renders. */
+@keyframes shield-fill {
+  from {
+    transform: scaleY(0);
+  }
+}
+.shield-fill {
+  transform-origin: bottom;
+  transform-box: fill-box;
+  animation: shield-fill 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
